@@ -381,7 +381,7 @@ def run_chi_square_test(
 
 def run_correlations(sample: pd.DataFrame) -> None:
     print("\n" + "=" * 68)
-    print("7. PEARSON AND SPEARMAN CORRELATIONS")
+    print("9. PEARSON AND SPEARMAN CORRELATIONS")
     print("=" * 68)
 
     pairs = [
