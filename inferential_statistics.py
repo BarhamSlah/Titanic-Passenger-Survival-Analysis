@@ -479,3 +479,116 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def run_analysis(data: pd.DataFrame, sample_size: int | None = None) -> dict:
+    """Return reusable inferential results for notebooks, tests, and the Streamlit app.
+
+    The input should be a Titanic DataFrame. Results contain plain Python
+    numbers, strings, and dictionaries so they can be displayed by other modules.
+    """
+    clean = prepare_data(data)
+    sample = select_random_sample(clean, sample_size)
+    output = {
+        "population_size": int(len(clean)),
+        "sample_size": int(len(sample)),
+        "random_state": RANDOM_STATE,
+        "confidence_level": CONFIDENCE_LEVEL,
+        "alpha": ALPHA,
+        "confidence_intervals": {},
+        "tests": {},
+        "correlations": {},
+        "limitations": [
+            "A random sample from this CSV does not make the original dataset representative.",
+            "Statistical association does not prove causation.",
+            "A significant ANOVA does not identify which groups differ; post-hoc testing is needed.",
+        ],
+    }
+
+    ages = sample["Age"].dropna()
+    if len(ages) >= 2:
+        mean, lower, upper, n = confidence_interval_mean(ages)
+        output["confidence_intervals"]["mean_age"] = {
+            "estimate": mean, "lower": lower, "upper": upper, "n": n,
+            "method": "95% t confidence interval",
+        }
+
+    survival = sample["Survived"].dropna()
+    if len(survival):
+        estimate, lower, upper = confidence_interval_proportion(
+            int(survival.sum()), len(survival)
+        )
+        output["confidence_intervals"]["survival_proportion"] = {
+            "estimate": estimate, "lower": lower, "upper": upper,
+            "n": int(len(survival)), "method": "95% Wilson score interval",
+        }
+
+    if len(ages) >= 2:
+        result = stats.ttest_1samp(ages, popmean=30)
+        output["tests"]["one_sample_age_t"] = {
+            "null_hypothesis": "The population mean passenger age is 30 years.",
+            "alternative_hypothesis": "The population mean passenger age differs from 30 years.",
+            "statistic": float(result.statistic), "p_value": float(result.pvalue),
+            "conclusion": interpret_p_value(float(result.pvalue)),
+            "assumption_notes": "Independent observations; age distribution should be approximately normal or sample sufficiently large.",
+        }
+
+    survivors = sample.loc[sample["Survived"] == 1, "Fare"].dropna()
+    non_survivors = sample.loc[sample["Survived"] == 0, "Fare"].dropna()
+    if len(survivors) >= 2 and len(non_survivors) >= 2:
+        result = stats.ttest_ind(survivors, non_survivors, equal_var=False)
+        output["tests"]["welch_fare_t"] = {
+            "null_hypothesis": "Mean fare is equal for survivors and non-survivors.",
+            "alternative_hypothesis": "Mean fare differs between survivors and non-survivors.",
+            "statistic": float(result.statistic), "p_value": float(result.pvalue),
+            "conclusion": interpret_p_value(float(result.pvalue)),
+            "assumption_notes": "Independent groups; Welch's test does not require equal variances. Strong outliers and severe non-normality can still affect results.",
+        }
+
+    for variable in ("Age", "Fare"):
+        groups = [
+            sample.loc[sample["Pclass"] == class_number, variable].dropna().to_numpy()
+            for class_number in (1, 2, 3)
+        ]
+        if all(len(group) >= 2 for group in groups):
+            result = anova_oneway(groups, use_var="unequal")
+            key = f"welch_anova_{variable.lower()}_by_class"
+            output["tests"][key] = {
+                "null_hypothesis": f"Mean {variable.lower()} is equal across passenger classes.",
+                "alternative_hypothesis": f"At least one passenger class has a different mean {variable.lower()}.",
+                "statistic": float(result.statistic), "p_value": float(result.pvalue),
+                "conclusion": interpret_p_value(float(result.pvalue)),
+                "group_means": {str(i): float(np.mean(group)) for i, group in zip((1, 2, 3), groups)},
+                "assumption_notes": "Independent observations; Welch ANOVA is used because it does not assume equal group variances.",
+            }
+
+    for category in ("Sex", "Pclass"):
+        table = pd.crosstab(sample[category], sample["Survived"])
+        if table.shape[0] >= 2 and table.shape[1] >= 2:
+            statistic, p_value, dof, expected = stats.chi2_contingency(table)
+            output["tests"][f"chi_square_{category.lower()}_survival"] = {
+                "null_hypothesis": f"{category} and survival are independent.",
+                "alternative_hypothesis": f"{category} and survival are associated.",
+                "statistic": float(statistic), "p_value": float(p_value),
+                "degrees_of_freedom": int(dof),
+                "conclusion": interpret_p_value(float(p_value)),
+                "expected_counts_all_at_least_5": bool((expected >= 5).all()),
+                "assumption_notes": "Expected cell counts should generally be at least 5; observations should be independent.",
+            }
+
+    pairs = [("Age", "Fare")]
+    if "FamilySize" in sample.columns:
+        pairs.extend([("Age", "FamilySize"), ("Fare", "FamilySize")])
+    for first, second in pairs:
+        pair = sample[[first, second]].dropna()
+        if len(pair) >= 3:
+            pearson = stats.pearsonr(pair[first], pair[second])
+            spearman = stats.spearmanr(pair[first], pair[second])
+            output["correlations"][f"{first.lower()}_vs_{second.lower()}"] = {
+                "n": int(len(pair)),
+                "pearson_r": float(pearson.statistic),
+                "pearson_p_value": float(pearson.pvalue),
+                "spearman_rho": float(spearman.statistic),
+                "spearman_p_value": float(spearman.pvalue),
+            }
+    return output
