@@ -37,4 +37,20 @@ print(f"2) P(Not survived) = 1 - {p_survived:.4f} = {p_not_survived:.4f}")
 # 3. Joint probability: P(Female AND Survived)
 # ------------------------------------------------------------------
 p_female_and_surv = ((df["sex"] == "female") & (df["survived"] == 1)).mean()
-print(f"3) P(Female and Survived) = {p_female_and_surv:.4f}")
+print(f"3) P(Female and Survived) = {p_female_and_surv:.4f}") 
+
+
+# ------------------------------------------------------------------
+# 4. Conditional probability: P(S | class) = P(S and class) / P(class)
+# ------------------------------------------------------------------
+print("\n4) Conditional probability P(Survived | Pclass)")
+for c in [1, 2, 3]:
+    sub = df[df["pclass"] == c]
+    p_joint = ((df["pclass"] == c) & (df["survived"] == 1)).mean()
+    p_class = (df["pclass"] == c).mean()
+    print(f"   Class {c}: {p_joint:.4f} / {p_class:.4f} = {p_joint / p_class:.4f}"
+          f"  (check: {sub['survived'].mean():.4f})")
+
+p_s_female = df[df["sex"] == "female"]["survived"].mean()
+p_s_male = df[df["sex"] == "male"]["survived"].mean()
+print(f"   P(S | Female) = {p_s_female:.4f},  P(S | Male) = {p_s_male:.4f}")
