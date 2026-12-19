@@ -75,3 +75,45 @@ plt.xlabel("Number of survivors (X)")
 plt.ylabel("P(X = x)")
 plt.tight_layout()
 plt.show() 
+
+# ------------------------------------------------------------------
+# 6. Normal distribution of passenger ages
+# ------------------------------------------------------------------
+age = df["age"].dropna()
+mu, sigma = age.mean(), age.std(ddof=1)
+print(f"\n6) Age: mean = {mu:.2f}, std = {sigma:.2f}, n = {len(age)}")
+print(f"   P(Age < 18)        = {stats.norm.cdf(18, mu, sigma):.4f} (normal model)"
+      f" vs {(age < 18).mean():.4f} (real data)")
+print(f"   P(20 < Age < 40)   = {stats.norm.cdf(40, mu, sigma) - stats.norm.cdf(20, mu, sigma):.4f}")
+print(f"   Skewness = {age.skew():.3f}  (0 = perfectly symmetric)")
+sh_stat, sh_p = stats.shapiro(age)
+print(f"   Shapiro-Wilk test: W = {sh_stat:.4f}, p = {sh_p:.4g}")
+
+plt.figure(figsize=(7, 4))
+plt.hist(age, bins=25, density=True, edgecolor="black", alpha=0.6, label="Observed ages")
+xs = np.linspace(age.min(), age.max(), 200)
+plt.plot(xs, stats.norm.pdf(xs, mu, sigma), "r", lw=2, label="Normal curve")
+plt.title("Passenger ages vs Normal distribution")
+plt.xlabel("Age")
+plt.ylabel("Density")
+plt.legend()
+plt.tight_layout()
+plt.show()
+
+fig = plt.figure(figsize=(5, 5))
+stats.probplot(age, dist="norm", plot=plt)
+plt.title("Q-Q plot of passenger ages")
+plt.tight_layout()
+plt.show()
+
+# ------------------------------------------------------------------
+# 7. Expected value and variance
+#    E[X] = mean of the data, Var[X] = average squared distance from E[X]
+# ------------------------------------------------------------------
+fare = df["fare"]
+e_fare, var_fare = fare.mean(), fare.var(ddof=0)       # population formulas
+e_surv = df["survived"].mean()
+var_surv = e_surv * (1 - e_surv)                       # Bernoulli: p(1-p)
+print(f"\n7) Fare:     E[Fare] = {e_fare:.3f},  Var = {var_fare:.3f},  SD = {np.sqrt(var_fare):.3f}")
+print(f"   Survival: E[S] = {e_surv:.4f},  Var = p(1-p) = {var_surv:.4f},"
+      f"  check with data: {df['survived'].var(ddof=0):.4f}")
