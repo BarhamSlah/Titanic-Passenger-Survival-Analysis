@@ -54,3 +54,24 @@ for c in [1, 2, 3]:
 p_s_female = df[df["sex"] == "female"]["survived"].mean()
 p_s_male = df[df["sex"] == "male"]["survived"].mean()
 print(f"   P(S | Female) = {p_s_female:.4f},  P(S | Male) = {p_s_male:.4f}")
+
+# ------------------------------------------------------------------
+# 5. Binomial distribution: sample of n = 10 passengers, X = survivors
+#    X ~ Binomial(n=10, p=P(Survived))
+# ------------------------------------------------------------------
+n = 10
+p = p_survived
+x = np.arange(0, n + 1)
+pmf = stats.binom.pmf(x, n, p)
+print(f"\n5) Binomial(n={n}, p={p:.4f})")
+print(f"   P(X = 4)  = {stats.binom.pmf(4, n, p):.4f}")
+print(f"   P(X >= 5) = {1 - stats.binom.cdf(4, n, p):.4f}")
+print(f"   E[X] = n*p = {n * p:.3f},  Var[X] = n*p*(1-p) = {n * p * (1 - p):.3f}")
+
+plt.figure(figsize=(7, 4))
+plt.bar(x, pmf, edgecolor="black")
+plt.title(f"Binomial distribution: survivors in a sample of {n} passengers")
+plt.xlabel("Number of survivors (X)")
+plt.ylabel("P(X = x)")
+plt.tight_layout()
+plt.show() 
